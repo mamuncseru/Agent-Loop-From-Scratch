@@ -6,7 +6,7 @@ ReAct-style reason → act → observe loop with native tool calling.
 ## Phases
 
 - [x] **Phase 0 — Scaffold**: git repo, project layout, dependencies, env template
-- [ ] **Phase 1 — Cost tracking**: per-turn token usage + dollar cost, session totals
+- [x] **Phase 1 — Cost tracking**: per-turn token usage + dollar cost, session totals
 - [ ] **Phase 2 — Tools**: `shell`, `read_file`, `write_file`, `web_search` (Tavily) with JSON-Schema definitions and a safe dispatcher
 - [ ] **Phase 3 — Agent loop**: ReAct loop over the Messages API — native `tool_use` / `tool_result` blocks, conversation state, max 20 iterations per user turn, graceful handling of malformed tool calls
 - [ ] **Phase 4 — CLI**: interactive REPL with slash commands (`/reset`, `/cost`, `/quit`)
