@@ -11,7 +11,7 @@ ReAct-style reason → act → observe loop with native tool calling.
 - [x] **Phase 3 — Agent loop**: ReAct loop over the Messages API — native `tool_use` / `tool_result` blocks, conversation state, max 20 iterations per user turn, graceful handling of malformed tool calls
 - [x] **Phase 4 — CLI**: interactive REPL with slash commands (`/reset`, `/cost`, `/quit`)
 - [x] **Phase 5 — README**: loop architecture explanation + diagram
-- [ ] **Phase 6 — Verification**: end-to-end smoke test
+- [x] **Phase 6 — Verification**: end-to-end smoke test
 
 ## Design decisions
 
