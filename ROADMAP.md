@@ -10,7 +10,7 @@ ReAct-style reason → act → observe loop with native tool calling.
 - [x] **Phase 2 — Tools**: `shell`, `read_file`, `write_file`, `web_search` (Tavily) with JSON-Schema definitions and a safe dispatcher
 - [x] **Phase 3 — Agent loop**: ReAct loop over the Messages API — native `tool_use` / `tool_result` blocks, conversation state, max 20 iterations per user turn, graceful handling of malformed tool calls
 - [x] **Phase 4 — CLI**: interactive REPL with slash commands (`/reset`, `/cost`, `/quit`)
-- [ ] **Phase 5 — README**: loop architecture explanation + diagram
+- [x] **Phase 5 — README**: loop architecture explanation + diagram
 - [ ] **Phase 6 — Verification**: end-to-end smoke test
 
 ## Design decisions
