@@ -1,34 +1,49 @@
 # Agent Loop From Scratch
 
+[![Docs](https://img.shields.io/badge/docs-mamuncseru.github.io-6366f1)](https://mamuncseru.github.io/Agent-Loop-From-Scratch/)
+![Status](https://img.shields.io/badge/status-complete-22c55e)
+![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)
+
 A CLI agent written in Python on the **raw Anthropic SDK** — no LangChain, no
 agent framework, not even the SDK's tool-runner helper. The point is to show
 that an "agent" is just a `while` loop around the Messages API with native
-tool calling.
+tool calling, built in ~580 lines across five modules.
 
-**Features**
+📖 **Documentation:** <https://mamuncseru.github.io/Agent-Loop-From-Scratch/>
 
-- ReAct-style reason → act → observe loop with native `tool_use` / `tool_result` blocks
+## The idea
+
+> Strip away the framework abstractions and an agent is one loop: send the full
+> message history and JSON-Schema tool definitions to a stateless Messages API,
+> execute any returned `tool_use` blocks, append `tool_result` blocks, and
+> repeat until `stop_reason != "tool_use"`.
+
+## Features
+
+- ReAct-style **Reason → Act → Observe** loop with native `tool_use` / `tool_result` blocks and adaptive thinking
 - 4 tools: `shell`, `read_file`, `write_file`, `web_search` (Tavily)
-- Full conversation state kept client-side (the API is stateless)
-- Token + dollar cost printed per API call, per turn, and per session
-- Hard cap of **20 loop iterations** per user turn
-- Malformed tool calls (unknown tool, bad parameters, tool crashes) are returned
-  to the model as `is_error` tool results instead of crashing the agent
+- Full conversation state kept client-side (the API is stateless; thinking blocks preserved verbatim)
+- Token + dollar cost printed per API call, per turn, and per session (including 1.25× cache writes and 0.10× cache reads)
+- Hard cap of **20 loop iterations** per user turn (`MAX_ITERATIONS = 20`)
+- Malformed tool calls (unknown tool, bad parameters, timeouts, tool crashes) are returned to the model as `is_error: true` tool results instead of crashing the agent
 
 ## Quick start
 
 ```bash
+git clone https://github.com/mamuncseru/Agent-Loop-From-Scratch.git
+cd Agent-Loop-From-Scratch
+
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-cp .env.example .env    # add ANTHROPIC_API_KEY and TAVILY_API_KEY
+cp .env.example .env    # add ANTHROPIC_API_KEY and (optional) TAVILY_API_KEY
 
-python -m agent                 # default model: claude-opus-4-8
-python -m agent --model claude-haiku-4-5   # cheaper for experiments
+python -m agent                              # default model: claude-opus-4-8
+python -m agent --model claude-haiku-4-5     # cheaper for experiments
 ```
 
-Inside the REPL: `/help`, `/reset`, `/cost`, `/quit`.
+Inside the REPL: `/help`, `/reset`, `/cost`, `/quit` (or `/exit` / Ctrl+D).
 
 ## Loop architecture
 
@@ -98,13 +113,13 @@ The original ReAct pattern is *Reason → Act → Observe*, repeated. With nativ
 tool calling the model does this without any prompt scaffolding:
 
 | ReAct step | Where it lives here |
-|---|---|
+| --- | --- |
 | **Reason** | The model's thinking + text blocks before a tool call (adaptive thinking is enabled, summarized) |
 | **Act** | `tool_use` blocks — the model picks a tool and JSON arguments matching our schemas |
 | **Observe** | We execute the tool and return a `tool_result` block keyed by `tool_use_id` |
 
-No "Thought:/Action:/Observation:" text parsing — the API gives us typed
-content blocks, and `stop_reason == "tool_use"` tells us whether to loop.
+No `"Thought:/Action:/Observation:"` text parsing — the API gives typed content
+blocks, and `stop_reason == "tool_use"` tells us whether to loop.
 
 ### Conversation state
 
@@ -121,27 +136,30 @@ list. The loop appends three kinds of entries:
 
 `/reset` clears this list; session cost totals survive the reset.
 
-### Cost tracking ([agent/tracker.py](agent/tracker.py))
+### Cost tracking ([`agent/tracker.py`](agent/tracker.py))
 
 Every response carries a `usage` object. The tracker converts it to dollars
 using per-model rates (input, output, cache-write at 1.25×, cache-read at
-0.1×) and aggregates at three levels:
+0.10×) and aggregates at three levels:
 
-```
-[3/20] in=2,411 out=188 cache_read=1,904 cost=$0.0176     ← per API call
-turn:    in=5,102 out=903 cost=$0.0481 calls=3            ← per user turn
-session: in=18,336 out=2,977 cost=$0.1663 calls=11        ← running total
+```text
+[1/20] in=1,200 out=340 cache_write=800 cost=$0.0195            ← per API call
+turn:    in=2,650 out=750 cache_write=800 cache_read=1,900 cost=$0.0379 calls=2
+session: in=2,650 out=750 cache_write=800 cache_read=1,900 cost=$0.0379 calls=2
 ```
 
 ### Guardrails
 
 - **Iteration cap** — at most 20 API calls per user turn. If the model still
-  wants tools on iteration 20, the pending calls get error results (keeping the
-  history valid: every `tool_use` has a `tool_result`) and the turn stops.
+  wants tools on iteration 20, the pending calls still get `tool_result` blocks
+  appended (keeping history valid: every `tool_use` has a `tool_result`) and
+  the turn stops with a warning.
 - **Malformed tool calls** — `execute_tool()` never raises. Unknown tool names,
-  missing/wrong-typed parameters, timeouts, and tool crashes all come back as
-  `tool_result` blocks with `is_error: true`, so the model sees what went wrong
-  and self-corrects on the next iteration.
+  missing/wrong-typed parameters, timeouts (60 s for `shell`), and tool crashes
+  all come back as `tool_result` blocks with `is_error: true`, so the model
+  sees what went wrong and self-corrects on the next iteration.
+- **Output truncation** — tool outputs longer than 20,000 characters are
+  truncated cleanly (`MAX_OUTPUT_CHARS = 20_000`).
 - **Stop reasons** — `refusal` (with `stop_details`) and `max_tokens` are
   surfaced as warnings; `pause_turn` transparently resumes.
 - **API errors** — the CLI catches the SDK's typed exceptions
@@ -149,22 +167,47 @@ session: in=18,336 out=2,977 cost=$0.1663 calls=11        ← running total
   `APIConnectionError`) most-specific-first; the SDK itself retries 429/5xx
   with backoff.
 
-## Project layout
-
-```
-agent/
-├── cli.py       # REPL, slash commands, event rendering, error handling
-├── loop.py      # the ReAct loop (this is the interesting file)
-├── tools.py     # tool JSON schemas + dispatcher + 4 implementations
-├── tracker.py   # token/cost accounting
-└── __main__.py  # python -m agent
-```
-
 ## Configuration
 
 | Variable | Default | Purpose |
-|---|---|---|
-| `ANTHROPIC_API_KEY` | — | Anthropic credentials (or an `ant auth login` profile) |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | — | Anthropic credentials (or `ANTHROPIC_AUTH_TOKEN` / `ant auth login` profile) |
 | `TAVILY_API_KEY` | — | Tavily key; without it `web_search` returns an error result |
-| `AGENT_MODEL` | `claude-opus-4-8` | Any model in `tracker.PRICING` prices correctly |
+| `AGENT_MODEL` | `claude-opus-4-8` | Any model in `tracker.PRICING` prices accurately |
 | `AGENT_MAX_TOKENS` | `16000` | Per-response output cap |
+
+## Status
+
+| Phase | State |
+| --- | --- |
+| 0: Scaffold (layout, dependencies, env template) | ✅ Done |
+| 1: Token and dollar-cost tracker (`agent/tracker.py`) | ✅ Done |
+| 2: Four tools + safe dispatcher (`agent/tools.py`) | ✅ Done |
+| 3: ReAct loop with 20-iteration cap (`agent/loop.py`) | ✅ Done |
+| 4: Interactive CLI REPL with slash commands (`agent/cli.py`) | ✅ Done |
+| 5: Architecture documentation and diagrams | ✅ Done |
+| 6: End-to-end verification (offline tool/tracker checks, mocked loop, REPL smoke test) | ✅ Done |
+
+The full plan and design decisions are in [ROADMAP.md](ROADMAP.md).
+
+## Layout
+
+```text
+agent/
+├── __init__.py  # package metadata (__version__ = "0.1.0")
+├── __main__.py  # python -m agent entry point
+├── cli.py       # REPL, slash commands, event rendering, API error handling
+├── loop.py      # the ReAct loop (MAX_ITERATIONS = 20, adaptive thinking)
+├── tools.py     # tool JSON schemas + safe dispatcher + 4 implementations
+└── tracker.py   # per-call, per-turn, and per-session token/cost accounting
+docs/            # MkDocs Material documentation site
+```
+
+## Documentation site
+
+```bash
+pip install -r requirements-docs.txt
+mkdocs serve
+```
+
+It deploys to GitHub Pages automatically on every push to `main`.

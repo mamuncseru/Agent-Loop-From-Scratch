@@ -1,0 +1,96 @@
+site_name: Agent Loop From Scratch
+site_description: >-
+  A CLI agent built directly on the raw Anthropic SDK with no agent frameworks:
+  a ReAct loop with native tool calling, four local/web tools, three-level
+  token and cost tracking, and a 20-iteration safety cap.
+site_url: https://mamuncseru.github.io/Agent-Loop-From-Scratch/
+repo_url: https://github.com/mamuncseru/Agent-Loop-From-Scratch
+repo_name: mamuncseru/Agent-Loop-From-Scratch
+edit_uri: ""
+copyright: Research project
+
+theme:
+  name: material
+  custom_dir: overrides
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: deep purple
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: indigo
+      accent: deep purple
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - tables
+  - md_in_html
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.arithmatex:
+      generic: true
+  - toc:
+      permalink: true
+
+plugins:
+  - search
+
+extra_css:
+  - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/mamuncseru/Agent-Loop-From-Scratch
+  generator: false
+
+nav:
+  - Home: index.md
+  - Getting Started: getting-started.md
+  - End-to-End Guide: end-to-end.md
+  - Tutorials:
+      - Overview: tutorials/index.md
+      - "01 · Tool dispatch & error recovery": tutorials/tool-dispatch.md
+      - "02 · Token & cost accounting": tutorials/cost-tracking.md
+      - "03 · Stepping through the ReAct loop offline": tutorials/mocked-loop.md
+      - "04 · Running a live CLI session": tutorials/live-session.md
+  - Concepts: concepts.md
+  - Guides:
+      - Adding a new tool: guides/new-tool.md
+      - Configuring models & pricing: guides/models-pricing.md
+      - Error handling & guardrails: guides/guardrails.md
+  - Roadmap: roadmap.md
+  - Source ↗: https://github.com/mamuncseru/Agent-Loop-From-Scratch

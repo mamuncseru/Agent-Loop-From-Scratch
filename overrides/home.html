@@ -1,0 +1,242 @@
+{% extends "main.html" %}
+
+{% block content %}
+<style>
+  /* Landing page only: let the sections run edge to edge. */
+  .md-content__inner { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+  .md-content__inner::before { display: none; }
+  .md-main__inner.md-grid { margin-top: 0 !important; max-width: 100% !important; }
+  .md-content { max-width: 100% !important; }
+</style>
+
+{# ══════════════════════════════════════════════════════════════
+   HERO
+══════════════════════════════════════════════════════════════ #}
+<section class="ag-hero">
+  <div class="ag-hero__inner">
+    <div>
+      <span class="ag-badge">Raw Anthropic SDK</span>
+      <span class="ag-badge">Zero frameworks</span>
+      <h1>An agent is just a loop,<br><em>written from scratch.</em></h1>
+      <p class="ag-hero__sub">
+        A complete CLI agent built directly on the Anthropic Messages API — no
+        LangChain, no agent framework, not even the SDK's tool-runner helper.
+        Five small Python modules implement a ReAct loop with native tool
+        calling, four tools, three-level cost accounting, and safe error
+        recovery.
+      </p>
+      <div class="ag-hero__actions">
+        <a href="getting-started/" class="ag-btn ag-btn--primary">Get started →</a>
+        <a href="end-to-end/" class="ag-btn ag-btn--outline">Read the loop walkthrough</a>
+      </div>
+    </div>
+    <div class="ag-hero__code">
+      <div class="ag-window">
+        <div class="ag-window__bar">
+          <span class="ag-window__dot"></span><span class="ag-window__dot"></span><span class="ag-window__dot"></span>
+          <span class="ag-window__title">python -m agent · ReAct turn trace</span>
+        </div>
+<pre><span class="cm"># one user turn, two Messages API round trips</span>
+<span class="ok">you&gt;</span> What dependencies does this project use?
+<span class="cm">[1/20] in=850 out=120 cost=$0.0014</span>
+<span class="cm">~ Need to inspect requirements.txt first.</span>
+<span class="kw">-&gt; read_file({'path': 'requirements.txt'})</span>
+<span class="cm">&lt;- anthropic&gt;=0.90.0 requests&gt;=2.31.0 python-dotenv&gt;=1.0.0</span>
+<span class="cm">[2/20] in=1,020 out=95 cache_read=600 cost=$0.0016</span>
+<span class="hl">The project depends on anthropic, requests, and python-dotenv.</span>
+<span class="cm">turn:    in=1,870 out=215 cache_read=600 cost=$0.0030 calls=2</span>
+<span class="cm">session: in=1,870 out=215 cache_read=600 cost=$0.0030 calls=2</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ══════════════════════════════════════════════════════════════
+   THE QUESTION
+══════════════════════════════════════════════════════════════ #}
+<section class="ag-section">
+  <div class="ag-section__inner">
+    <div class="ag-section__label">The idea</div>
+    <h2>What is actually inside an AI agent?</h2>
+    <div class="ag-question">
+      Strip away the framework abstractions and an agent is a single
+      <code>while</code> loop over a stateless Messages API: send history and
+      tool schemas, execute any <code>tool_use</code> blocks, append
+      <code>tool_result</code> blocks, and repeat until
+      <code>stop_reason != "tool_use"</code>.
+    </div>
+    <p class="ag-section__desc">
+      This repository implements that loop in ~580 lines of plain Python across
+      five files. Every piece that usually hides inside a framework — client-side
+      message history, verbatim thinking-block preservation, malformed tool-call
+      recovery, stop-reason handling, and per-call/turn/session dollar accounting
+      — is written out in the open so you can read, test, and modify it directly.
+    </p>
+  </div>
+</section>
+
+{# ══════════════════════════════════════════════════════════════
+   DESIGN PRINCIPLES
+══════════════════════════════════════════════════════════════ #}
+<section class="ag-section ag-section--alt">
+  <div class="ag-section__inner">
+    <div class="ag-section__label">Design principles</div>
+    <h2>Four invariants that keep the loop solid</h2>
+    <p class="ag-section__desc">
+      Minimal code does not mean fragile code. Each boundary between the model,
+      the local machine, and the user is guarded explicitly.
+    </p>
+    <div class="ag-grid">
+      <div class="ag-card">
+        <div class="ag-card__icon">🔁</div>
+        <h3>Native ReAct, no text parsing</h3>
+        <p>Adaptive thinking + text blocks handle <strong>Reason</strong>, typed
+          <code>tool_use</code> blocks handle <strong>Act</strong>, and
+          <code>tool_result</code> blocks keyed by <code>tool_use_id</code>
+          handle <strong>Observe</strong>.</p>
+      </div>
+      <div class="ag-card">
+        <div class="ag-card__icon">🛡️</div>
+        <h3>Tools never crash the loop</h3>
+        <p><code>execute_tool()</code> validates names, types, and required
+          arguments and catches runtime exceptions, returning
+          <code>is_error=True</code> so the model can self-correct.</p>
+      </div>
+      <div class="ag-card">
+        <div class="ag-card__icon">🧠</div>
+        <h3>Stateless API, intact history</h3>
+        <p>Every request resends <code>self.messages</code> with assistant
+          content blocks (including thinking blocks) preserved verbatim and all
+          <code>tool_result</code> blocks grouped in one user message.</p>
+      </div>
+      <div class="ag-card">
+        <div class="ag-card__icon">🧾</div>
+        <h3>Three-level cost visibility</h3>
+        <p><code>CostTracker</code> prices input, output, 1.25× cache writes,
+          and 0.10× cache reads at three granularities: per API call, per user
+          turn, and across the whole session.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ══════════════════════════════════════════════════════════════
+   BY THE NUMBERS
+══════════════════════════════════════════════════════════════ #}
+<section class="ag-section">
+  <div class="ag-section__inner">
+    <div class="ag-section__label">By the numbers</div>
+    <h2>Small enough to read in ten minutes</h2>
+    <p class="ag-section__desc">
+      Every constant and module size below comes directly from the
+      <code>agent/</code> package.
+    </p>
+    <div class="ag-grid">
+      <div class="ag-card">
+        <div class="ag-stat">~580 <small>lines</small></div>
+        <h3>Five Python modules</h3>
+        <p><code>loop.py</code> (150), <code>tools.py</code> (211),
+          <code>cli.py</code> (120), <code>tracker.py</code> (99), plus
+          <code>__main__.py</code> and <code>__init__.py</code>.</p>
+      </div>
+      <div class="ag-card">
+        <div class="ag-stat">4 <small>tools</small></div>
+        <h3>Local and web capabilities</h3>
+        <p><code>shell</code> (60 s timeout), <code>read_file</code>,
+          <code>write_file</code>, and <code>web_search</code> via Tavily, with
+          outputs capped at 20,000 characters.</p>
+      </div>
+      <div class="ag-card">
+        <div class="ag-stat">20 <small>iterations</small></div>
+        <h3>Hard cap per user turn</h3>
+        <p><code>MAX_ITERATIONS = 20</code> prevents runaway loops while still
+          appending final <code>tool_result</code> blocks so conversation
+          history remains valid.</p>
+      </div>
+      <div class="ag-card">
+        <div class="ag-stat">3 <small>packages</small></div>
+        <h3>Zero agent frameworks</h3>
+        <p>Only <code>anthropic&gt;=0.90.0</code>,
+          <code>requests&gt;=2.31.0</code>, and
+          <code>python-dotenv&gt;=1.0.0</code> in
+          <code>requirements.txt</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ══════════════════════════════════════════════════════════════
+   TUTORIALS
+══════════════════════════════════════════════════════════════ #}
+<section class="ag-section ag-section--alt">
+  <div class="ag-section__inner">
+    <div class="ag-section__label">Learn by doing</div>
+    <h2>Tutorials</h2>
+    <p class="ag-section__desc">Tutorials 01–03 run completely offline with no API keys. Tutorial 04 runs a live REPL session.</p>
+    <div class="ag-grid">
+      <a href="tutorials/tool-dispatch/" class="ag-tut">
+        <div class="ag-tut__head"><div class="ag-tut__num">Tutorial 01</div><h3>Tool dispatch &amp; error recovery</h3></div>
+        <div class="ag-tut__body">
+          <p>Inspect the JSON schemas in <code>TOOLS</code>, call
+            <code>execute_tool()</code> directly, and watch malformed calls turn
+            into safe <code>is_error=True</code> results.</p>
+          <div class="ag-tags"><span class="ag-tag">Tools</span><span class="ag-tag">Offline</span><span class="ag-tag">5 min</span></div>
+          <span class="ag-tut__link">Read tutorial →</span>
+        </div>
+      </a>
+      <a href="tutorials/cost-tracking/" class="ag-tut">
+        <div class="ag-tut__head"><div class="ag-tut__num">Tutorial 02</div><h3>Token &amp; cost accounting</h3></div>
+        <div class="ag-tut__body">
+          <p>Feed usage objects into <code>CostTracker</code> and see how
+            input, output, cache-write (1.25×), and cache-read (0.10×) tokens
+            aggregate per call, turn, and session.</p>
+          <div class="ag-tags"><span class="ag-tag">Pricing</span><span class="ag-tag">Offline</span><span class="ag-tag">5 min</span></div>
+          <span class="ag-tut__link">Read tutorial →</span>
+        </div>
+      </a>
+      <a href="tutorials/mocked-loop/" class="ag-tut">
+        <div class="ag-tut__head"><div class="ag-tut__num">Tutorial 03</div><h3>Stepping through the ReAct loop offline</h3></div>
+        <div class="ag-tut__body">
+          <p>Drive <code>AgentLoop</code> with a tiny mock client to trace
+            multi-iteration tool calls, message history layout, and the
+            20-iteration safety cap.</p>
+          <div class="ag-tags"><span class="ag-tag">ReAct Loop</span><span class="ag-tag">Offline</span><span class="ag-tag">10 min</span></div>
+          <span class="ag-tut__link">Read tutorial →</span>
+        </div>
+      </a>
+      <a href="tutorials/live-session/" class="ag-tut">
+        <div class="ag-tut__head"><div class="ag-tut__num">Tutorial 04</div><h3>Running a live CLI session</h3></div>
+        <div class="ag-tut__body">
+          <p>Configure <code>.env</code>, start the interactive REPL, switch
+            models with <code>--model</code>, and use <code>/help</code>,
+            <code>/cost</code>, <code>/reset</code>, and <code>/quit</code>.</p>
+          <div class="ag-tags"><span class="ag-tag">CLI</span><span class="ag-tag">API key</span><span class="ag-tag">10 min</span></div>
+          <span class="ag-tut__link">Read tutorial →</span>
+        </div>
+      </a>
+    </div>
+  </div>
+</section>
+
+{# ══════════════════════════════════════════════════════════════
+   QUICK START
+══════════════════════════════════════════════════════════════ #}
+<section class="ag-section">
+  <div class="ag-section__inner">
+    <div class="ag-section__label">Quick start</div>
+    <h2>From clone to live agent in two minutes</h2>
+    <p class="ag-section__desc">Requires Python 3.10+ and an Anthropic API key (plus an optional Tavily key for <code>web_search</code>).</p>
+    <div class="ag-steps">
+      <div class="ag-step"><div class="ag-step__num">01</div><h4>Clone</h4>
+        <p><code>git clone https://github.com/mamuncseru/Agent-Loop-From-Scratch</code></p></div>
+      <div class="ag-step"><div class="ag-step__num">02</div><h4>Install</h4>
+        <p><code>python3 -m venv .venv &amp;&amp; source .venv/bin/activate &amp;&amp; pip install -r requirements.txt</code></p></div>
+      <div class="ag-step"><div class="ag-step__num">03</div><h4>Configure</h4>
+        <p><code>cp .env.example .env</code> and add <code>ANTHROPIC_API_KEY</code> (and optional <code>TAVILY_API_KEY</code>)</p></div>
+      <div class="ag-step"><div class="ag-step__num">04</div><h4>Run</h4>
+        <p><code>python -m agent</code> (or <code>--model claude-haiku-4-5</code> for cheaper runs)</p></div>
+    </div>
+    <a href="getting-started/" class="ag-btn ag-btn--primary">Read the full guide →</a>
+  </div>
+</section>
+{% endblock %}
